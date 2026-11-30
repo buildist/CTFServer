@@ -67,6 +67,7 @@ public class UpdateTask extends ScheduledTask {
   public void execute() {
     final World world = World.getWorld();
     world.getGameMode().tick();
+    boolean recording = ReplayManager.getInstance().isRecording();
     synchronized (world.getPlayerList()) {
       List<Player> players = world.getPlayerList().getPlayers(true);
       for (Player player : players) {
@@ -86,7 +87,7 @@ public class UpdateTask extends ScheduledTask {
           }
         }
         Player camera = FakePlayerBase.CAMERA_MAN;
-        if (player != camera || ReplayManager.getInstance().isRecording()) {
+        if (player != camera || recording) {
           for (Player otherEntity : players) {
             if (otherEntity != camera && !le.contains(otherEntity) && otherEntity != player) {
               le.add(otherEntity);
