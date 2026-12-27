@@ -17,6 +17,7 @@ import org.opencraft.server.model.World;
 import org.opencraft.server.net.ActionSender;
 import org.opencraft.server.net.MinecraftSession;
 import org.opencraft.server.net.packet.Packet;
+import org.opencraft.server.net.packet.UnparsedPacket;
 import org.opencraft.server.replay.ReplayFile.ReplayChunk;
 
 import static org.opencraft.server.replay.ReplayFile.adjust;
@@ -100,9 +101,10 @@ public class ReplayThread extends Thread {
     ReplayChunk previous = null;
     boolean reverse = false;
     int chunkI = 0;
+    LevelData levelData = new LevelData();
     boolean forwarding = false;
     int forwardingTo = 0;
-    while (true) {
+    global: while (true) {
       ReplayFile.ReplayChunk chunk;
       if (reverse) {
         if (chunkI < 0) break;
@@ -127,10 +129,30 @@ public class ReplayThread extends Thread {
       if (player.requestedToLeaveReplay) return;
       checkUsedCommand();
 
-      for (Packet packet : chunk.packets()) {
+      List<Packet> packets = chunk.packets();
+      MinecraftSession session = player.getSession();
+      for (
+          int i = (reverse ? packets.size() - 1 : 0);
+          (reverse ? i >= 0 : i < packets.size());
+          i += (reverse ? -1 : 1)
+      ) {
+        Packet packet = packets.get(i);
+        if (packet instanceof UnparsedPacket) {
+          packets.set(i, (packet = ((UnparsedPacket) packet).parse()));
+        }
+        if (reverse) {
+          String name = packet.getDefinition().getName();
 
+          if (name.startsWith("level_")) break global; // we've reached the beginning
 
-        player.getSession().send(packet);
+          if (packet.reversed != null) session.send(packet.reversed);
+          else                               session.send(packet);
+
+          continue;
+        }
+        createReversedPacketIfNeeded(levelData, packet);
+
+        session.send(packet);
       }
       previous = chunk;
       if (!reverse) chunksRead.add(chunk);
@@ -204,6 +226,13 @@ public class ReplayThread extends Thread {
     }
     player.sendMessage("- &eFinished reading the replay, type /leave to quit the viewer");
     if (forwarding) player.sendMessage("- &ePlease start it again if needed");
+  }
+
+  private void createReversedPacketIfNeeded(LevelData levelData, Packet packet) throws IOException {
+    if (!levelData.isReady()) levelData.decode(packet);
+    if (levelData.processTilePacket(packet)) return;
+
+
   }
 
   @Override

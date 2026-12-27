@@ -86,13 +86,16 @@ public final class MinecraftProtocolDecoder extends CumulativeProtocolDecoder {
           value = buffer.getLong();
           break;
         case BYTE_ARRAY:
-          value = IoBuffer.allocate(1024).put(buffer);
+          value = new byte[1024];
+          buffer.get((byte[]) value);
           break;
         case BYTE_ARRAY_256:
-          value = IoBuffer.allocate(256).put(buffer);
+          value = new byte[256];
+          buffer.get((byte[]) value);
           break;
         case BYTE_ARRAY_320:
-          value = IoBuffer.allocate(320).put(buffer);
+          value = new byte[320];
+          buffer.get((byte[]) value);
           break;
         case STRING:
           byte[] bytes = new byte[64];

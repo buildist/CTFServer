@@ -357,8 +357,9 @@ public class ReplayCommand implements Command {
             !session.isExtensionSupported("EnvMapAspect") ||
             !session.isExtensionSupported("EnvColors") ||
             !session.isExtensionSupported("ExtPlayerList", 2) ||
-            !session.isExtensionSupported("CustomParticles")) {
-
+            !session.isExtensionSupported("CustomParticles") ||
+            !session.isExtensionSupported("FastMap")
+        ) {
           player.sendMessage("- &eYour client does not support one of the required extension");
           player.sendMessage("- &ePlease update the game to the latest version to view replays");
 

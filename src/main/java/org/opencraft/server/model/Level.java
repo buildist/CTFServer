@@ -117,8 +117,8 @@ public final class Level implements Cloneable {
   /** The blocks. */
   private short[][][] blocks;
 
-  private byte[] blocks0;
-  private byte[] blocks1;
+  public byte[] blocks0;
+  public byte[] blocks1;
   private byte[] compressedBlocks0;
   private byte[] compressedBlocks0Gzip;
   private byte[] compressedBlocks1;

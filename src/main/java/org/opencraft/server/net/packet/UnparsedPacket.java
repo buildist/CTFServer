@@ -3,8 +3,6 @@ package org.opencraft.server.net.packet;
 import org.apache.mina.core.buffer.IoBuffer;
 import org.opencraft.server.net.PersistingPacketManager;
 import org.opencraft.server.net.codec.MinecraftProtocolDecoder;
-import java.io.ByteArrayInputStream;
-import java.io.DataInputStream;
 import java.util.HashMap;
 
 public class UnparsedPacket extends Packet {
@@ -32,15 +30,14 @@ public class UnparsedPacket extends Packet {
         definition = manager.getOutgoingAltPacket(opcode);
         if (definition.getLength() != length) {
           throw new IllegalStateException("Failed to find a packet "
-              + "definition for opcode " +opcode + " which length would match " + length);
+              + "definition for opcode " + opcode + " which length would match " + length);
         }
       }
     } catch (ArrayIndexOutOfBoundsException | NullPointerException e) {
       throw new IllegalStateException("Unknown opcode " + opcode);
     }
 
-    return MinecraftProtocolDecoder.decode(definition,
-        IoBuffer.wrap(rawPacket, 1, (rawPacket.length - 1)));
+    return MinecraftProtocolDecoder.decode(definition, IoBuffer.wrap(rawPacket, 1, length));
   }
 
   @Override

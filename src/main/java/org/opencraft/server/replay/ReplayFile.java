@@ -11,7 +11,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import org.opencraft.server.Server;
 import org.opencraft.server.model.CustomBlockDefinition;
@@ -233,7 +232,7 @@ public class ReplayFile implements Closeable {
       packets.add(new UnparsedPacket(data));
     }
 
-    return new ReplayChunk(deltaMillis, Collections.unmodifiableList(packets));
+    return new ReplayChunk(deltaMillis, packets);
   }
 
   @SuppressWarnings("resource")
