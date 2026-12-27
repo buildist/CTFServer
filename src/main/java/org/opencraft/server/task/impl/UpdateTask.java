@@ -43,7 +43,8 @@ import org.opencraft.server.model.World;
 import org.opencraft.server.net.FakePlayerBase;
 import org.opencraft.server.replay.ReplayManager;
 import org.opencraft.server.task.ScheduledTask;
-
+import org.opencraft.server.util.Pair;
+import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
 import java.util.List;
 import java.util.Set;
@@ -58,6 +59,12 @@ public class UpdateTask extends ScheduledTask {
   /** The delay. */
   private static final long DELAY = 150;
 
+  private final List<Pair<Player, Player>> playersToRemove = new ArrayList<>();
+  private final List<Pair<Player, Entity>> entitiesToRemove = new ArrayList<>();
+  private final List<Pair<Player, Entity>> entitiesToUpdate = new ArrayList<>();
+  private final List<Pair<Player, Player>> playersToAdd = new ArrayList<>();
+  private final List<Player> playersToKick = new ArrayList<>();
+
   /** Creates the update task with a delay of 100ms. */
   public UpdateTask() {
     super(DELAY);
@@ -68,6 +75,7 @@ public class UpdateTask extends ScheduledTask {
     final World world = World.getWorld();
     world.getGameMode().tick();
     boolean recording = ReplayManager.getInstance().isRecording();
+
     synchronized (world.getPlayerList()) {
       List<Player> players = world.getPlayerList().getPlayers(true);
       for (Player player : players) {
@@ -78,12 +86,12 @@ public class UpdateTask extends ScheduledTask {
           if (localEntity.getId() == -1) {
             le.remove(localEntity);
             if (localEntity instanceof Player)
-              player.getSession().getActionSender().sendRemovePlayer((Player) localEntity);
+              playersToRemove.add(Pair.of(player, (Player) localEntity));
             else
-              player.getSession().getActionSender().sendRemoveEntity(localEntity);
+              entitiesToRemove.add(Pair.of(player, localEntity));
             Server.d("Removing " + localEntity.getName() + " from " + player.getName());
           } else {
-            player.getSession().getActionSender().sendUpdateEntity(localEntity);
+            entitiesToUpdate.add(Pair.of(player, localEntity));
           }
         }
         Player camera = FakePlayerBase.CAMERA_MAN;
@@ -91,21 +99,46 @@ public class UpdateTask extends ScheduledTask {
           for (Player otherEntity : players) {
             if (otherEntity != camera && !le.contains(otherEntity) && otherEntity != player) {
               le.add(otherEntity);
-              player.getSession().getActionSender().sendAddPlayer(otherEntity, false);
+              playersToAdd.add(Pair.of(player, otherEntity));
               Server.d("Adding " + otherEntity.getName() + " to " + player.getName());
             }
           }
         }
         if (player.lastPacketTime != 0
             && System.currentTimeMillis() - player.lastPacketTime > 30000) {
-          player.getActionSender().sendLoginFailure("Too much lag");
-          player.getSession().close();
+          playersToKick.add(player);
         }
       }
       for (Player player : world.getPlayerList().getPlayers()) {
         player.resetOldPositionAndRotation();
       }
     }
+
+    for (Pair<Player, Player> playerToRemove : playersToRemove) {
+      playerToRemove.getFirst().getSession()
+          .getActionSender().sendRemovePlayer(playerToRemove.getSecond());
+    }
+    for (Pair<Player, Entity> entityToRemove : entitiesToRemove) {
+      entityToRemove.getFirst().getSession()
+          .getActionSender().sendRemoveEntity(entityToRemove.getSecond());
+    }
+    for (Pair<Player, Entity> entityToUpdate : entitiesToUpdate) {
+      entityToUpdate.getFirst().getSession()
+          .getActionSender().sendUpdateEntity(entityToUpdate.getSecond());
+    }
+    for (Pair<Player, Player> playerToAdd : playersToAdd) {
+      playerToAdd.getFirst().getSession()
+          .getActionSender().sendAddPlayer(playerToAdd.getSecond(), false);
+    }
+    for (Player player : playersToKick) {
+      player.getActionSender().sendLoginFailure("Too much lag");
+    }
+    playersToRemove.clear();
+    entitiesToRemove.clear();
+    entitiesToUpdate.clear();
+    playersToAdd.clear();
+    playersToKick.clear();
+
     try {
       world.getLevel().applyBlockBehaviour();
     } catch (ConcurrentModificationException ex) {
