@@ -280,6 +280,11 @@ public class ReplayCommand implements Command {
 
             break;
           }
+          case "reverse": {
+            player.askedToToggleReplayReverseMode = true;
+
+            break;
+          }
         }
 
         return;

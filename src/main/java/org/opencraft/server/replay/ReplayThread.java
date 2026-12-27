@@ -3,7 +3,9 @@ package org.opencraft.server.replay;
 import java.io.IOException;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import org.opencraft.server.Server;
@@ -30,6 +32,7 @@ public class ReplayThread extends Thread {
   private final int year;
   private final int id;
   private final boolean onlyViewMetadata;
+  private final List<ReplayChunk> chunksRead = new ArrayList<>();
 
   public ReplayThread(Player player, int day, int month, int year, int id, boolean onlyViewMetadata) {
     Objects.requireNonNull(player);
@@ -95,10 +98,25 @@ public class ReplayThread extends Thread {
     player.sendMessage("- &eUse '/leave' or '/replay stop' commands to quit viewer mode");
 
     ReplayChunk previous = null;
+    boolean reverse = false;
+    int chunkI = 0;
     boolean forwarding = false;
     int forwardingTo = 0;
-    while (file.isNextChunkAvailable()) {
-      ReplayFile.ReplayChunk chunk = file.readNextChunk();
+    while (true) {
+      ReplayFile.ReplayChunk chunk;
+      if (reverse) {
+        if (chunkI < 0) break;
+
+        chunk = chunksRead.get(chunkI);
+      } else {
+        if (chunkI < chunksRead.size()) {
+          chunk = chunksRead.get(chunkI);
+        } else if (file.isNextChunkAvailable()) {
+          chunk = file.readNextChunk();
+        } else {
+          break;
+        }
+      }
       if (forwarding && chunk.deltaMillis() >= forwardingTo) {
         player.sendMessage("- &eReached the given timestamp: &f" + timestampToMmSs(forwardingTo));
         player.replaySpeed = 1.0D;
@@ -110,9 +128,13 @@ public class ReplayThread extends Thread {
       checkUsedCommand();
 
       for (Packet packet : chunk.packets()) {
+
+
         player.getSession().send(packet);
       }
       previous = chunk;
+      if (!reverse) chunksRead.add(chunk);
+      chunkI += (reverse ? -1 : 1);
 
       int previousDelta = chunk.deltaMillis();
       synchronized (player) {
@@ -165,6 +187,13 @@ public class ReplayThread extends Thread {
           player.askedToResumeReplay = false;
 
           if (asked) player.sendMessage("- &eResumed");
+        }
+        if (player.askedToToggleReplayReverseMode) {
+          reverse = !reverse;
+          if (reverse) chunkI--;
+          player.sendMessage("- &eReverse mode: &f" + (reverse ? "on" : "off"));
+
+          player.askedToToggleReplayReverseMode = false;
         }
       }
     }

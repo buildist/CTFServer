@@ -47,6 +47,7 @@ import org.opencraft.server.net.packet.PacketField;
 import org.opencraft.server.net.packet.PacketManager;
 
 import java.io.IOException;
+import java.io.UnsupportedEncodingException;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -65,6 +66,51 @@ public final class MinecraftProtocolDecoder extends CumulativeProtocolDecoder {
 
   public MinecraftProtocolDecoder(PacketManager manager) {
     this.manager = manager;
+  }
+
+  public static Packet decode(PacketDefinition definition, IoBuffer buffer) {
+    Map<String, Object> values = new HashMap<>();
+    for (PacketField field : definition.getFields()) {
+      Object value = null;
+      switch (field.getType()) {
+        case BYTE:
+          value = buffer.get();
+          break;
+        case SHORT:
+          value = buffer.getShort();
+          break;
+        case INT:
+          value = buffer.getInt();
+          break;
+        case LONG:
+          value = buffer.getLong();
+          break;
+        case BYTE_ARRAY:
+          value = IoBuffer.allocate(1024).put(buffer);
+          break;
+        case BYTE_ARRAY_256:
+          value = IoBuffer.allocate(256).put(buffer);
+          break;
+        case BYTE_ARRAY_320:
+          value = IoBuffer.allocate(320).put(buffer);
+          break;
+        case STRING:
+          byte[] bytes = new byte[64];
+          buffer.get(bytes);
+          try {
+            value = new String(bytes, 0, 64, "Cp437");
+          } catch (UnsupportedEncodingException e) {
+            throw new RuntimeException(e);
+          }
+          if (definition.getOpcode() != 13) {
+            value = ((String) value).trim();
+          }
+          break;
+      }
+      values.put(field.getName(), value);
+    }
+
+    return new Packet(definition, values);
   }
 
   @Override
@@ -95,43 +141,7 @@ public final class MinecraftProtocolDecoder extends CumulativeProtocolDecoder {
       }
     }
     if (buffer.remaining() >= currentPacket.getLength()) {
-      Map<String, Object> values = new HashMap<String, Object>();
-      for (PacketField field : currentPacket.getFields()) {
-        Object value = null;
-        switch (field.getType()) {
-          case BYTE:
-            value = buffer.get();
-            break;
-          case SHORT:
-            value = buffer.getShort();
-            break;
-          case INT:
-            value = buffer.getInt();
-            break;
-          case LONG:
-            value = buffer.getLong();
-            break;
-          case BYTE_ARRAY:
-            value = IoBuffer.allocate(1024).put(buffer);
-            break;
-          case BYTE_ARRAY_256:
-            value = IoBuffer.allocate(256).put(buffer);
-            break;
-          case BYTE_ARRAY_320:
-            value = IoBuffer.allocate(320).put(buffer);
-            break;
-          case STRING:
-            byte[] bytes = new byte[64];
-            buffer.get(bytes);
-            value = new String(bytes, 0, 64, "Cp437");
-            if (currentPacket.getOpcode() != 13) {
-              value = ((String) value).trim();
-            }
-            break;
-        }
-        values.put(field.getName(), value);
-      }
-      Packet packet = new Packet(currentPacket, values);
+      Packet packet = decode(currentPacket, buffer);
       currentPacket = null;
       out.write(packet);
       return true;

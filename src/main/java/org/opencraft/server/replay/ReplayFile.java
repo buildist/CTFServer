@@ -29,7 +29,7 @@ public class ReplayFile implements Closeable {
         Player watcher, ReplayChunk previousChunk
     ) throws InterruptedException {
       int previousDeltaMillis = (previousChunk != null ? previousChunk.deltaMillis : 0);
-      long timeToSleep = (long) (Math.max(deltaMillis - previousDeltaMillis, 0) / watcher.replaySpeed);
+      long timeToSleep = (long) (Math.abs(deltaMillis - previousDeltaMillis) / watcher.replaySpeed);
       long count100 = timeToSleep / 100L; // actually should never be >0
       long finalTimeToSleep = timeToSleep - (count100 * 100L);
 
