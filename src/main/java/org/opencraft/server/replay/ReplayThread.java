@@ -312,7 +312,7 @@ public class ReplayThread extends Thread {
 
   // expected to be executed under synchronized (player) {...}
   private boolean shouldWait() {
-    return !player.requestedToLeaveReplay && World.getWorld().getPlayerList().contains(player);
+    return !player.requestedToLeaveReplay && player.getId() != -1;
   }
 
   private void checkUsedCommand() {

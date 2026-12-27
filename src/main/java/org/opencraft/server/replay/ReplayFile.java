@@ -25,7 +25,6 @@ public class ReplayFile implements Closeable {
 
   public record ReplayChunk(int deltaMillis, List<Packet> packets) {
 
-    @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
     public void sleepUntilSendingThisChunk(
         Player watcher, ReplayChunk previousChunk
     ) throws InterruptedException {
@@ -40,10 +39,8 @@ public class ReplayFile implements Closeable {
         if (tts >= 0L) Thread.sleep(tts);
 
         long timestamp = System.currentTimeMillis();
-        synchronized (watcher) {
-          if (watcher.requestedToLeaveReplay) {
-            return;
-          }
+        if (watcher.requestedToLeaveReplay) {
+          return;
         }
         syncLatency = System.currentTimeMillis() - timestamp;
       }

@@ -1072,9 +1072,7 @@ public class Player extends Entity implements IPlayer {
     List<String> characteristics = new ArrayList<>();
     if (AFK) characteristics.add("AFK");
     if (muted) characteristics.add("Muted");
-    synchronized (this) {
-      if (watchingReplay) characteristics.add("Replaying");
-    }
+    if (watchingReplay) characteristics.add("Replaying");
     String playerSuffix = (!characteristics.isEmpty() ?
         "    &7(" + String.join(", ", characteristics) + ")" : "");
 
