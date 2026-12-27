@@ -138,7 +138,7 @@ public class ReplayThread extends Thread {
           }
           forwarding = true;
           forwardingTo = player.replayTimestamp;
-          double newReplaySpeed = 10.0D;
+          double newReplaySpeed = 100.0D;
           int toWait = (int) ((forwardingTo - previousDelta) / (newReplaySpeed * 1000));
           player.sendMessage("- &eYou will be brought to the specified timestamp in &f" + toWait + "&es.");
           player.sendMessage("- &eLet us forward some events a real quick...");
