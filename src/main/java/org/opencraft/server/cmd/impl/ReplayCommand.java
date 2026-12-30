@@ -255,7 +255,10 @@ public class ReplayCommand implements Command {
             }
             int timestamp = mmSsToTimestamp(params.getStringArgument(1));
             if (timestamp < 0) {
+              boolean hadLiveChatOff = player.noLiveChatDuringReplay;
+              if (hadLiveChatOff) player.noLiveChatDuringReplay = false;
               player.sendMessage("- &eExpected a timestamp in mm:ss format");
+              if (hadLiveChatOff) player.noLiveChatDuringReplay = true; // fixme
 
               return;
             }
@@ -282,6 +285,16 @@ public class ReplayCommand implements Command {
           }
           case "reverse": {
             player.askedToToggleReplayReverseMode = true;
+
+            break;
+          }
+          case "mute": {
+            player.noLiveChatDuringReplay = true;
+
+            break;
+          }
+          case "unmute": {
+            player.noLiveChatDuringReplay = false;
 
             break;
           }

@@ -187,6 +187,7 @@ public class Player extends Entity implements IPlayer {
   public volatile boolean askedToPauseReplay;
   public volatile boolean askedToResumeReplay;
   public volatile boolean askedToToggleReplayReverseMode;
+  public volatile boolean noLiveChatDuringReplay;
 
   // CTF
   public final LinkedList<Mine> mines = new LinkedList<Mine>();

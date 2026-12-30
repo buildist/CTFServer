@@ -105,6 +105,7 @@ public class ReplayThread extends Thread {
     ReverseData reverseData = new ReverseData();
     boolean forwarding = false;
     int forwardingTo = 0;
+    boolean liveChatDisabled = false;
     global: while (true) {
       ReplayFile.ReplayChunk chunk;
       if (reverse) {
@@ -227,6 +228,11 @@ public class ReplayThread extends Thread {
 
           player.askedToToggleReplayReverseMode = false;
         }
+        if (liveChatDisabled != player.noLiveChatDuringReplay) {
+          liveChatDisabled = player.noLiveChatDuringReplay;
+
+          player.sendMessage("- &eLive chat: &f" + (liveChatDisabled ? "off" : "on"));
+        }
       }
     }
     if (forwarding) {
@@ -256,6 +262,7 @@ public class ReplayThread extends Thread {
         player.askedToPauseReplay = false;
         player.askedToResumeReplay = false;
         player.askedToToggleReplayReverseMode = false;
+        player.noLiveChatDuringReplay = false;
       }
     }
 
@@ -313,6 +320,9 @@ public class ReplayThread extends Thread {
             } else if (player.askedToResumeReplay) {
               usedSubcommand = true;
               player.askedToResumeReplay = false;
+            } else if (player.askedToToggleReplayReverseMode) {
+              usedSubcommand = true;
+              player.askedToToggleReplayReverseMode = false;
             }
             if (usedSubcommand) {
               player.sendMessage("- &ePlease start the replay again to use this command");
