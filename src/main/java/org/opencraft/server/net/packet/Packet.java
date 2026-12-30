@@ -59,6 +59,7 @@ public class Packet {
 
   /** The packet ReplayThread should send if it notices this packet in reverse mode .*/
   public Packet reversed;
+  public boolean noReversedPacket;
 
   /**
    * Creates the packet.

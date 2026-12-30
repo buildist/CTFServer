@@ -125,7 +125,7 @@ public class ReverseData {
     if (!levelData.isReady()) levelData.decode(packet);
     if (levelData.processTilePacket(packet)) return;
 
-    if (packet.reversed != null) return;
+    if (packet.reversed != null || packet.noReversedPacket) return;
 
     Packet reversed = null;
     int opcode = packet.getDefinition().getOpcode();
@@ -178,7 +178,10 @@ public class ReverseData {
           }
         }
       }
-      case 13 -> messages.add(packet);
+      case 13 -> {
+        // check if it's a normal chat message
+        if (packet.getNumericField("id").intValue() == 0) messages.add(packet);
+      }
     }
     if (opcode != 13 && !messages.isEmpty()) {
       int size;
@@ -190,8 +193,12 @@ public class ReverseData {
           messages.get(i).reversed = messages.get(reversedI);
         }
       }
+
+      messages.clear();
     }
 
     packet.reversed = reversed;
+
+    if (reversed == null) packet.noReversedPacket = true;
   }
 }
