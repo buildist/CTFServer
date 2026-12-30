@@ -101,7 +101,7 @@ public class ReplayThread extends Thread {
     ReplayChunk previous = null;
     boolean reverse = false;
     int chunkI = 0;
-    LevelData levelData = new LevelData();
+    ReverseData reverseData = new ReverseData();
     boolean forwarding = false;
     int forwardingTo = 0;
     global: while (true) {
@@ -150,7 +150,7 @@ public class ReplayThread extends Thread {
 
           continue;
         }
-        createReversedPacketIfNeeded(levelData, packet);
+        reverseData.createReversedPacketIfNeeded(packet);
 
         session.send(packet);
       }
@@ -228,13 +228,6 @@ public class ReplayThread extends Thread {
     if (forwarding) player.sendMessage("- &ePlease start it again if needed");
   }
 
-  private void createReversedPacketIfNeeded(LevelData levelData, Packet packet) throws IOException {
-    if (!levelData.isReady()) levelData.decode(packet);
-    if (levelData.processTilePacket(packet)) return;
-
-
-  }
-
   @Override
   public void run() {
     if (!onlyViewMetadata) {
@@ -252,6 +245,7 @@ public class ReplayThread extends Thread {
         player.askedReplayTimestamp = false;
         player.askedToPauseReplay = false;
         player.askedToResumeReplay = false;
+        player.askedToToggleReplayReverseMode = false;
       }
     }
 
