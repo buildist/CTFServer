@@ -186,6 +186,8 @@ public class Player extends Entity implements IPlayer {
   public volatile boolean askedReplayTimestamp;
   public volatile boolean askedToPauseReplay;
   public volatile boolean askedToResumeReplay;
+  public volatile boolean askedToToggleReplayReverseMode;
+  public volatile boolean noLiveChatDuringReplay;
 
   // CTF
   public final LinkedList<Mine> mines = new LinkedList<Mine>();
@@ -1072,9 +1074,7 @@ public class Player extends Entity implements IPlayer {
     List<String> characteristics = new ArrayList<>();
     if (AFK) characteristics.add("AFK");
     if (muted) characteristics.add("Muted");
-    synchronized (this) {
-      if (watchingReplay) characteristics.add("Replaying");
-    }
+    if (watchingReplay) characteristics.add("Replaying");
     String playerSuffix = (!characteristics.isEmpty() ?
         "    &7(" + String.join(", ", characteristics) + ")" : "");
 

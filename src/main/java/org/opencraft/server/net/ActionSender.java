@@ -1015,7 +1015,7 @@ public class ActionSender {
     }
     Player player = session.getPlayer();
     if (player != null && ReplayThread.isUnsafe(player)) {
-      if (messageType != 0) return;
+      if (messageType != 0 || player.noLiveChatDuringReplay) return;
 
       message = "&a[Live]&f " + message;
     }

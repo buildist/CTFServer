@@ -11,7 +11,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import org.opencraft.server.Server;
 import org.opencraft.server.model.CustomBlockDefinition;
@@ -25,12 +24,11 @@ public class ReplayFile implements Closeable {
 
   public record ReplayChunk(int deltaMillis, List<Packet> packets) {
 
-    @SuppressWarnings("SynchronizationOnLocalVariableOrMethodParameter")
     public void sleepUntilSendingThisChunk(
         Player watcher, ReplayChunk previousChunk
     ) throws InterruptedException {
       int previousDeltaMillis = (previousChunk != null ? previousChunk.deltaMillis : 0);
-      long timeToSleep = (long) (Math.max(deltaMillis - previousDeltaMillis, 0) / watcher.replaySpeed);
+      long timeToSleep = (long) (Math.abs(deltaMillis - previousDeltaMillis) / watcher.replaySpeed);
       long count100 = timeToSleep / 100L; // actually should never be >0
       long finalTimeToSleep = timeToSleep - (count100 * 100L);
 
@@ -40,10 +38,8 @@ public class ReplayFile implements Closeable {
         if (tts >= 0L) Thread.sleep(tts);
 
         long timestamp = System.currentTimeMillis();
-        synchronized (watcher) {
-          if (watcher.requestedToLeaveReplay) {
-            return;
-          }
+        if (watcher.requestedToLeaveReplay) {
+          return;
         }
         syncLatency = System.currentTimeMillis() - timestamp;
       }
@@ -236,7 +232,7 @@ public class ReplayFile implements Closeable {
       packets.add(new UnparsedPacket(data));
     }
 
-    return new ReplayChunk(deltaMillis, Collections.unmodifiableList(packets));
+    return new ReplayChunk(deltaMillis, packets);
   }
 
   @SuppressWarnings("resource")

@@ -57,6 +57,10 @@ public class Packet {
   /** A map of field name to field data. */
   public final Map<String, Object> fields;
 
+  /** The packet ReplayThread should send if it notices this packet in reverse mode .*/
+  public Packet reversed;
+  public boolean noReversedPacket;
+
   /**
    * Creates the packet.
    *

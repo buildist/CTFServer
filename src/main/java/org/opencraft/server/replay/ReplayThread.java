@@ -3,7 +3,9 @@ package org.opencraft.server.replay;
 import java.io.IOException;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import org.opencraft.server.Server;
@@ -15,6 +17,7 @@ import org.opencraft.server.model.World;
 import org.opencraft.server.net.ActionSender;
 import org.opencraft.server.net.MinecraftSession;
 import org.opencraft.server.net.packet.Packet;
+import org.opencraft.server.net.packet.UnparsedPacket;
 import org.opencraft.server.replay.ReplayFile.ReplayChunk;
 
 import static org.opencraft.server.replay.ReplayFile.adjust;
@@ -30,6 +33,7 @@ public class ReplayThread extends Thread {
   private final int year;
   private final int id;
   private final boolean onlyViewMetadata;
+  private final List<ReplayChunk> chunksRead = new ArrayList<>();
 
   public ReplayThread(Player player, int day, int month, int year, int id, boolean onlyViewMetadata) {
     Objects.requireNonNull(player);
@@ -95,13 +99,36 @@ public class ReplayThread extends Thread {
     player.sendMessage("- &eUse '/leave' or '/replay stop' commands to quit viewer mode");
 
     ReplayChunk previous = null;
+    boolean reverse = false;
+    boolean reverseAutoSet = false;
+    int chunkI = 0;
+    ReverseData reverseData = new ReverseData();
     boolean forwarding = false;
     int forwardingTo = 0;
-    while (file.isNextChunkAvailable()) {
-      ReplayFile.ReplayChunk chunk = file.readNextChunk();
-      if (forwarding && chunk.deltaMillis() >= forwardingTo) {
+    boolean liveChatDisabled = false;
+    global: while (true) {
+      ReplayFile.ReplayChunk chunk;
+      if (reverse) {
+        if (chunkI < 0) break;
+
+        chunk = chunksRead.get(chunkI);
+      } else {
+        if (chunkI < chunksRead.size()) {
+          chunk = chunksRead.get(chunkI);
+        } else if (file.isNextChunkAvailable()) {
+          chunk = file.readNextChunk();
+        } else {
+          break;
+        }
+      }
+      int delta = chunk.deltaMillis();
+      if (forwarding && (reverse ? delta <= forwardingTo : delta >= forwardingTo)) {
         player.sendMessage("- &eReached the given timestamp: &f" + timestampToMmSs(forwardingTo));
         player.replaySpeed = 1.0D;
+        if (reverseAutoSet) {
+          reverse = false;
+          reverseAutoSet = false;
+        }
 
         forwarding = false;
       }
@@ -109,10 +136,34 @@ public class ReplayThread extends Thread {
       if (player.requestedToLeaveReplay) return;
       checkUsedCommand();
 
-      for (Packet packet : chunk.packets()) {
-        player.getSession().send(packet);
+      List<Packet> packets = chunk.packets();
+      MinecraftSession session = player.getSession();
+      for (
+          int i = (reverse ? packets.size() - 1 : 0);
+          (reverse ? i >= 0 : i < packets.size());
+          i += (reverse ? -1 : 1)
+      ) {
+        Packet packet = packets.get(i);
+        if (packet instanceof UnparsedPacket) {
+          packets.set(i, (packet = ((UnparsedPacket) packet).parse()));
+        }
+        if (reverse) {
+          String name = packet.getDefinition().getName();
+
+          if (name.startsWith("level_")) break global; // we've reached the beginning
+
+          if (packet.reversed != null) session.send(packet.reversed);
+          else                         session.send(packet);
+
+          continue;
+        }
+        reverseData.createReversedPacketIfNeeded(packet);
+
+        session.send(packet);
       }
       previous = chunk;
+      if (!reverse) chunksRead.add(chunk);
+      chunkI += (reverse ? -1 : 1);
 
       int previousDelta = chunk.deltaMillis();
       synchronized (player) {
@@ -131,14 +182,14 @@ public class ReplayThread extends Thread {
         if (player.replayTimestampChanged) {
           player.replayTimestampChanged = false;
 
-          if (player.replayTimestamp < previousDelta) {
-            player.sendMessage("- &eCannot jump to the older events, please start a new replay");
-
-            return;
+          if (player.replayTimestamp < previousDelta && !reverse) {
+            reverse = true;
+            reverseAutoSet = true;
+            chunkI--;
           }
           forwarding = true;
           forwardingTo = player.replayTimestamp;
-          double newReplaySpeed = 10.0D;
+          double newReplaySpeed = 100.0D;
           int toWait = (int) ((forwardingTo - previousDelta) / (newReplaySpeed * 1000));
           player.sendMessage("- &eYou will be brought to the specified timestamp in &f" + toWait + "&es.");
           player.sendMessage("- &eLet us forward some events a real quick...");
@@ -165,6 +216,22 @@ public class ReplayThread extends Thread {
           player.askedToResumeReplay = false;
 
           if (asked) player.sendMessage("- &eResumed");
+        }
+        if (player.askedToToggleReplayReverseMode) {
+          if (!reverseAutoSet) {
+            reverse = !reverse;
+            if (reverse) chunkI--;
+            player.sendMessage("- &eReverse mode: &f" + (reverse ? "on" : "off"));
+          } else {
+            player.sendMessage("- &ePlease try again after the forwarding mode finishes");
+          }
+
+          player.askedToToggleReplayReverseMode = false;
+        }
+        if (liveChatDisabled != player.noLiveChatDuringReplay) {
+          liveChatDisabled = player.noLiveChatDuringReplay;
+
+          player.sendMessage("- &eLive chat: &f" + (liveChatDisabled ? "off" : "on"));
         }
       }
     }
@@ -194,6 +261,8 @@ public class ReplayThread extends Thread {
         player.askedReplayTimestamp = false;
         player.askedToPauseReplay = false;
         player.askedToResumeReplay = false;
+        player.askedToToggleReplayReverseMode = false;
+        player.noLiveChatDuringReplay = false;
       }
     }
 
@@ -251,6 +320,9 @@ public class ReplayThread extends Thread {
             } else if (player.askedToResumeReplay) {
               usedSubcommand = true;
               player.askedToResumeReplay = false;
+            } else if (player.askedToToggleReplayReverseMode) {
+              usedSubcommand = true;
+              player.askedToToggleReplayReverseMode = false;
             }
             if (usedSubcommand) {
               player.sendMessage("- &ePlease start the replay again to use this command");
@@ -274,6 +346,11 @@ public class ReplayThread extends Thread {
       Server.log(e);
 
       if (!finishedLogic) player.sendMessage("- &eAn error occurred while reading the replay");
+    } catch (Throwable t) {
+      Server.log("Unknown error in " + player.getName() + "'s ReplayThread");
+      Server.log(t);
+
+      player.sendMessage("- &cAn unknown error occurred. Please contact the server administrator");
     } finally {
       if (!onlyViewMetadata) {
         MinecraftSession session = player.getSession();
@@ -312,7 +389,7 @@ public class ReplayThread extends Thread {
 
   // expected to be executed under synchronized (player) {...}
   private boolean shouldWait() {
-    return !player.requestedToLeaveReplay && World.getWorld().getPlayerList().contains(player);
+    return !player.requestedToLeaveReplay && player.getId() != -1;
   }
 
   private void checkUsedCommand() {

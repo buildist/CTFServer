@@ -255,7 +255,10 @@ public class ReplayCommand implements Command {
             }
             int timestamp = mmSsToTimestamp(params.getStringArgument(1));
             if (timestamp < 0) {
+              boolean hadLiveChatOff = player.noLiveChatDuringReplay;
+              if (hadLiveChatOff) player.noLiveChatDuringReplay = false;
               player.sendMessage("- &eExpected a timestamp in mm:ss format");
+              if (hadLiveChatOff) player.noLiveChatDuringReplay = true; // fixme
 
               return;
             }
@@ -277,6 +280,21 @@ public class ReplayCommand implements Command {
 
               player.notifyAll();
             }
+
+            break;
+          }
+          case "reverse": {
+            player.askedToToggleReplayReverseMode = true;
+
+            break;
+          }
+          case "mute": {
+            player.noLiveChatDuringReplay = true;
+
+            break;
+          }
+          case "unmute": {
+            player.noLiveChatDuringReplay = false;
 
             break;
           }
@@ -352,8 +370,9 @@ public class ReplayCommand implements Command {
             !session.isExtensionSupported("EnvMapAspect") ||
             !session.isExtensionSupported("EnvColors") ||
             !session.isExtensionSupported("ExtPlayerList", 2) ||
-            !session.isExtensionSupported("CustomParticles")) {
-
+            !session.isExtensionSupported("CustomParticles") ||
+            !session.isExtensionSupported("FastMap")
+        ) {
           player.sendMessage("- &eYour client does not support one of the required extension");
           player.sendMessage("- &ePlease update the game to the latest version to view replays");
 
