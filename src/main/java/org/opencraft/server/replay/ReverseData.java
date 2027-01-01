@@ -99,7 +99,7 @@ public class ReverseData {
       if (!ready || x < 0 || y < 0 || z < 0 || x >= width || y >= height || z >= depth) return true;
 
       int index = (z * this.height + y) * this.width + x;
-      int oldType = lowBytes[index] | ((int) highBytes[index] << 8);
+      int oldType = (lowBytes[index] & 0xFF) | ((highBytes[index] & 0xFF) << 8);
 
       lowBytes[index] = (byte) (type & 0x00FF);
       highBytes[index] = (byte) ((type & 0xFF00) >> 8);

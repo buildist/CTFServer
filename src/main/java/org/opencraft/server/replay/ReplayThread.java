@@ -108,6 +108,7 @@ public class ReplayThread extends Thread {
     boolean liveChatDisabled = false;
     global: while (true) {
       ReplayFile.ReplayChunk chunk;
+      boolean shouldAddChunk = false;
       if (reverse) {
         if (chunkI < 0) break;
 
@@ -117,6 +118,7 @@ public class ReplayThread extends Thread {
           chunk = chunksRead.get(chunkI);
         } else if (file.isNextChunkAvailable()) {
           chunk = file.readNextChunk();
+          shouldAddChunk = true;
         } else {
           break;
         }
@@ -162,7 +164,7 @@ public class ReplayThread extends Thread {
         session.send(packet);
       }
       previous = chunk;
-      if (!reverse) chunksRead.add(chunk);
+      if (shouldAddChunk) chunksRead.add(chunk);
       chunkI += (reverse ? -1 : 1);
 
       int previousDelta = chunk.deltaMillis();
